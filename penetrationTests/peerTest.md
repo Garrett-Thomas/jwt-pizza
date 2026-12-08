@@ -1,7 +1,7 @@
 # JWT Pizza Penetration Test Report
 
-**Peer 1:** Garrett — https://pizza.garywaters.click
-**Peer 2:** `<name>` — https://pizza.`<peer2>`.click
+**Peer 1:** Garrett Thomas — https://pizza.garywaters.click
+**Peer 2:** Abbie Barton — https://pizza.abbiebarton.click
 
 **Peer attack date:** 2026-12-08
 
@@ -9,7 +9,7 @@
 
 ## Self attacks
 
-### Peer 1: `<name>` — pizza.garywaters.click
+### Peer 1: Garrett — pizza.garywaters.click
 
 #### Attack 1: Log in as anyone, no password needed
 
@@ -73,35 +73,67 @@
 
 ---
 
-### Peer 2: `<name>` — pizza.`<peer2>`.click
+### Peer 2: Abbie Barton — pizza.abbiebarton.click
 
-#### Attack 1: `<short name>`
-
-| Item | Result |
-|---|---|
-| Date | `<date>` |
-| Target | pizza.`<peer2>`.click |
-| Classification | `<OWASP category>` |
-| Severity | `<0-4>` |
-| Description | `<what was sent, what came back>` |
-| Images | `![](images/self-p2-01.png)` — `<what the image shows>` |
-| Corrections | `<what the peer changed>` |
-
-#### Attack 2: `<short name>`
+#### Attack 1: Diner deletes a franchise
 
 | Item | Result |
 |---|---|
-| Date | `<date>` |
-| Target | pizza.`<peer2>`.click |
-| Classification | `<OWASP category>` |
-| Severity | `<0-4>` |
-| Description | `<...>` |
-| Images | `![](images/self-p2-02.png)` |
-| Corrections | `<...>` |
+| Date | 2026-12-08 |
+| Target | pizza.abbiebarton.click |
+| Classification | A01:2021 Broken Access Control |
+| Severity | 3 |
+| Description | In Burp, logged in as admin and created a franchise, then logged in as a diner and used the diner's credentials to call the delete-franchise endpoint. It returned 200 even though a diner isn't an admin. |
+| Images | ![](images/self-abbie-01.png) |
+| Corrections | Locked down the admin endpoints so non-admins can't make admin-only calls, specifically the delete-franchise endpoint. |
 
-#### Attacks 3–5
+#### Attack 2: Tampered tokens
 
-Repeat the record above for peer 2's other three attacks.
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.abbiebarton.click |
+| Classification | A07:2021 Identification and Authentication Failures |
+| Severity | 1 |
+| Description | Sent a create-franchise request to Repeater and tampered with the token three ways: removed it entirely, replaced it with `faketoken`, and deleted the last ~10 characters. All three returned 401 Unauthorized. |
+| Images | ![](images/self-abbie-02.png) |
+| Corrections | None needed — token validation is working correctly. |
+
+#### Attack 3: SQL injection in update-user
+
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.abbiebarton.click |
+| Classification | A03:2021 Injection |
+| Severity | 3 |
+| Description | Sent the auth-login request to Repeater and tried common SQL injection strings (`' OR '1'='1`, `admin@jwt.com'--`, and others from a SQLi cheat sheet) in the email and password fields. Login was parameterized, but the same approach against the update-user endpoint returned a 500 SQL syntax error, showing the query is injectable. |
+| Images | ![](images/self-abbie-03.png) |
+| Corrections | Locked down the update-user endpoint so input values aren't concatenated directly into SQL (parameterized queries). |
+
+#### Attack 4: Login with an empty password
+
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.abbiebarton.click |
+| Classification | A07:2021 Identification and Authentication Failures |
+| Severity | 3 |
+| Description | Sent the login request to Intruder and tried a list of candidate passwords. None of the guessed strings worked, but an empty string successfully logged in. |
+| Images | (forgot to get an image of this one before the fix) |
+| Corrections | Backend now rejects an empty password and returns a 400 error. |
+
+#### Attack 5: Dastardly scan in CI
+
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.abbiebarton.click |
+| Classification | A05:2021 Security Misconfiguration |
+| Severity | 1 |
+| Description | Added the Dastardly scan to the GitHub Actions pipeline. It returned a clean scan, meaning the security issues Dastardly checks for are not present on JWT Pizza. |
+| Images | ![](images/self-abbie-05.png) |
+| Corrections | None needed — scan passed clean. |
 
 ---
 
@@ -173,36 +205,86 @@ Repeat the record above for peer 2's other three attacks.
 
 ### Peer 2 attacks on Peer 1
 
-#### Attack 1: `<short name>`
+#### Attack 1: Logging in with default admin credentials
 
 | Item | Result |
 |---|---|
-| Date | `<date>` |
+| Date | 2026-12-08 |
 | Target | pizza.garywaters.click |
-| Classification | `<OWASP category>` |
-| Severity | `<0-4>` |
-| Description | `<...>` |
-| Images | `![](images/peer-p2-01.png)` |
-| Corrections | `<what peer 1 changed>` |
+| Classification | A07:2021 Identification and Authentication Failures |
+| Severity | 3 |
+| Description | Logged into admin using the default credentials published with the application. |
+| Images | ![](images/peer2-01.png) |
+| Corrections | Remove all default auth configurations from the database. |
 
-#### Attacks 2–5
+#### Attack 2: Non-admin user deletes a franchise
 
-Repeat the record above. `<Peer 2 to fill in.>`
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.garywaters.click |
+| Classification | A01:2021 Broken Access Control |
+| Severity | 3 |
+| Description | A non-admin user was used to call the delete-franchise endpoint, and the store was deleted. |
+| Images | ![](images/peer2-02a.png) ![](images/peer2-02b.png) |
+| Corrections | Lock down all admin endpoints to check for the correct role and token. |
+
+#### Attack 3: SQL injection to log in as admin
+
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.garywaters.click |
+| Classification | A03:2021 Injection |
+| Severity | 3 |
+| Description | Used SQL injection in the login request to gain access to the administrator account. |
+| Images | ![](images/peer2-03.png) |
+| Corrections | Parameterize all login inputs so SQL injection doesn't work. |
+
+#### Attack 4: Raw SQL errors and stack traces from update-user
+
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.garywaters.click |
+| Classification | A05:2021 Security Misconfiguration |
+| Severity | 3 |
+| Description | Entered a single quote after the name, and the API returned a raw MySQL syntax error and stack trace, showing an unparameterized query in the update-user API path. |
+| Images | ![](images/peer2-04.png) |
+| Corrections | Return a generic error to clients, log verbose errors internally only, and use parameterized queries in the update-user path. |
+
+#### Attack 5: Diner token editing the admin account
+
+| Item | Result |
+|---|---|
+| Date | 2026-12-08 |
+| Target | pizza.garywaters.click |
+| Classification | A01:2021 Broken Access Control |
+| Severity | 1 |
+| Description | Tried to edit the admin user's account with a diner user's token. The server returned 403 — a user can only edit their own account. |
+| Images | ![](images/peer2-05.png) |
+| Corrections | None — working correctly. |
 
 ---
 
 ## Combined summary of learnings
 
-- `<Peer 1>` Every attack started with the same mistake: the server trusted something the client sent — an email without a password, an id without an ownership check, a `limit` without a type, a name without escaping. None of the ten needed a tool beyond `fetch` and a text editor.
-- `<Peer 1>` Severity and effort were inverted. The three grade-3 findings were all one-line requests; the two "safe by accident" cases (pagination, the token registry) took hours to check and were worth a grade 1.
-- `<Peer 1>` Fixes were small — four commits, each under ten lines. Finding them was the work.
-- `<Peer 1>` Unfixed findings are the honest part of the report: the SQL injection in `updateUser` is still open, and it is the one that turns a `1` into a `3` when combined with the database running as `root`.
-- `<Peer 2>` `<...>`
-- `<Both>` `<...>`
+We learned the following:
+* Jwt pizza has a lot of vulnerabilities, including sql injection.
+* Never form a sql query with raw user input.
+* some admin paths weren't protected
+* validate schema assumptions against user supplied information
+* no rate limits in the application
+* duplicate user accounts were not protected against, leading to strange behavior.
+* default accounts still on production site
+* pizza factory path exposed in api docs
+* raw unparsed error messages passed to user e.g. stack traces and sql errors
+
+Overall learned that pen testing is useful, but very difficulto explore state
+space in depth meaning that one must have intuition to uncover vulnerabilites.
+Multi step exploits are also difficult to statically see as the programmer since
+you never intended the program to work that way.
 
 ## Peer rating
 
 ⭐⭐⭐⭐⭐ Peer made a significant effort to both harden their website and attack yours.
-
-`<Rating applied after the peer attack; delete the scale below.>`
-⭐ no response · ⭐⭐ met and planned · ⭐⭐⭐ site was available · ⭐⭐⭐⭐ attacked your site · ⭐⭐⭐⭐⭐ significant effort both ways
